@@ -1,0 +1,12 @@
+const assert = require("node:assert/strict");
+const { add, list, remove } = require("./tenant_repository.js");
+let state = add({}, "a", "private");
+state = add(state, "b", "other");
+state = add(state, "a", "second");
+assert.deepEqual(list(state, "a"), ["private","second"]);
+assert.deepEqual(list(state, "b"), ["other"]);
+const updated = remove(state, "a", 0);
+assert.deepEqual(list(updated, "a"), ["second"]);
+assert.deepEqual(list(updated, "b"), ["other"]);
+assert.deepEqual(list(state, "unknown"), []);
+console.log("Workspace isolation model tests passed");

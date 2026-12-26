@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const {inspect} = require("./tenant_audit.js");
+const {analyze} = require("./workspace_report.js");
+const data = require("./examples/scenario.json");
+const snapshot = JSON.stringify(data);
+const result = inspect(data);
+assert.equal(result.count,3); assert.equal(result.duplicates[0].count,2); assert.ok(!JSON.stringify(result).includes("Confidential"));
+assert.deepEqual(analyze(data).engineeringAnalysis, result);
+assert.equal(JSON.stringify(data), snapshot);
+assert.doesNotThrow(() => JSON.stringify(result));
+console.log("Engineering analysis verified");
