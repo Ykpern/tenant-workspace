@@ -1,0 +1,14 @@
+{
+  "state": {
+    "A": [
+      "Build",
+      "Build",
+      "Review"
+    ],
+    "B": [
+      "Confidential example"
+    ]
+  },
+  "tenant": "A",
+  "query": "build"
+}

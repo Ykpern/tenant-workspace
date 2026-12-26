@@ -1,1 +1,12 @@
-const a=require('node:assert/strict');const {add,list}=require('./app');let s=add({},'a','private');a.deepEqual(list(s,'a'),['private']);a.deepEqual(list(s,'b'),[]);console.log('Tenant tests passed');
+const assert = require("node:assert/strict");
+const { add, list, remove } = require("./app.js");
+let state = add({}, "a", "private");
+state = add(state, "b", "other");
+state = add(state, "a", "second");
+assert.deepEqual(list(state, "a"), ["private","second"]);
+assert.deepEqual(list(state, "b"), ["other"]);
+const updated = remove(state, "a", 0);
+assert.deepEqual(list(updated, "a"), ["second"]);
+assert.deepEqual(list(updated, "b"), ["other"]);
+assert.deepEqual(list(state, "unknown"), []);
+console.log("Workspace isolation model tests passed");
