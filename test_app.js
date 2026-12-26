@@ -1,0 +1,1 @@
+const a=require('node:assert/strict');const {add,list}=require('./app');let s=add({},'a','private');a.deepEqual(list(s,'a'),['private']);a.deepEqual(list(s,'b'),[]);console.log('Tenant tests passed');
