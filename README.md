@@ -1,12 +1,45 @@
 # Tenant Workspace
 
-[![Tests](https://github.com/Ykpern/tenant-workspace/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/tenant-workspace/actions/workflows/tests.yml)
-
 A workspace should not show records that belong to a different selected workspace. This browser demonstration explores scoped CRUD and reporting without implying server-enforced tenant security.
 
-## How it works
+[![Tests](https://github.com/Ykpern/tenant-workspace/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/tenant-workspace/actions/workflows/tests.yml)
+
+## Review only one tenant's duplicate records
+
+Tenant A has two Build records and Review. Tenant B has a separate example value. The scoped report counts three A records, finds one duplicate group and never includes B's records in that result.
+
+| Evidence in report | Observed value |
+| --- | --- |
+| Current tenant record count (`total`) | `3` |
+| Records examined in selected tenant (`engineeringAnalysis.count`) | `3` |
+| Duplicate groups in that tenant (`engineeringAnalysis.duplicates`) | `[{"value": "build", "count": 2}]` |
+
+`state` maps tenant names to local text records, `tenant` selects the scope and `query` filters the selected records.
+
+Input from [`examples/scenario.json`](examples/scenario.json):
+
+```json
+{
+  "state": {
+    "A": [
+      "Build",
+      "Build",
+      "Review"
+    ],
+    "B": [
+      "Confidential example"
+    ]
+  },
+  "tenant": "A",
+  "query": "build"
+}
+```
+
+## Scope before normalization
 
 The repository groups local records by tenant name. The report searches only within the selected tenant. The scoped audit builds normalized counts and duplicate groups from that tenant's list and returns matching records without including other tenants' values.
+
+Apply tenant selection before building normalized counts so cross-tenant records cannot affect the selected result. This local prototype illustrates data scoping, not a server-side authorization boundary.
 
 ### Selected workspace scope and duplicate audit
 
@@ -28,97 +61,37 @@ flowchart TD
     C --> J
 ```
 
-## Getting started
+### Source paths
 
-**Requirements:** Node.js 22 and a modern browser. The repository has no third-party package installation step.
+| Module | Responsibility | Code entry points |
+| --- | --- | --- |
+| [`tenant_repository.js`](tenant_repository.js) | List and filter selected tenant | `add`, `list`, `remove`, `initialize` |
+| [`workspace_report.js`](workspace_report.js) | Tenant-only report (scenario orchestration) | `baseAnalyze`, `analyze`, `readData` |
+| [`tenant_audit.js`](tenant_audit.js) | Inspect scoped duplicate records | `inspect` |
+
+## Boundaries of the checks
+
+Browser-side scoping is not a security boundary. The demo does not implement authentication, authorization or a backend tenant isolation guarantee.
+
+## Reproduce this review
+
+**Runtime:** Node.js 22 and a modern browser; no npm installation required.
 
 ```sh
 git clone https://github.com/Ykpern/tenant-workspace.git
 cd tenant-workspace
-```
-
-Start the local preview server:
-
-```sh
 node preview_server.js 8000
 ```
 
-Visit <http://127.0.0.1:8000>. Use the application controls or sample data as appropriate, select **Generate report** in the reporting panel and export the report as JSON. Generate a second report to inspect field-level changes.
-
-The reporting function can also run directly against the fixture without a browser:
+Open <http://127.0.0.1:8000>, use the application controls and select **Generate report** in the reporting panel. For a direct terminal run of the sample:
 
 ```sh
 node -e "const {analyze}=require('./workspace_report.js'); console.log(JSON.stringify(analyze(require('./examples/scenario.json')),null,2))"
 ```
 
-## Input and sample results
+## Verification and regression cases
 
-`state` maps tenant names to local text records, `tenant` selects the scope and `query` filters the selected records.
-
-| Field | Shape in the fixture |
-| --- | --- |
-| `state` | object (2 keys) |
-| `tenant` | string |
-| `query` | string |
-
-The shipped input in `examples/scenario.json` is reproduced below.
-
-```json
-{
-  "state": {
-    "A": [
-      "Build",
-      "Build",
-      "Review"
-    ],
-    "B": [
-      "Confidential example"
-    ]
-  },
-  "tenant": "A",
-  "query": "build"
-}
-```
-
-### What to look for in the report
-
-The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
-
-| Result field | Meaning | Sample result |
-| --- | --- | --- |
-| `total` | Current tenant record count | `3` |
-| `engineeringAnalysis.count` | Records examined in selected tenant | `3` |
-| `engineeringAnalysis.duplicates` | Duplicate groups in that tenant | `[{"value": "build", "count": 2}]` |
-
-The `engineeringAnalysis` section comes from `tenant_audit.js`. It uses the assumptions described in the implementation notes above.
-
-### Experiment
-
-Create records with distinct names under two workspace labels, switch between them and inspect the selected report.
-
-## Repository map
-
-| File or directory | Responsibility |
-| --- | --- |
-| [`tenant_repository.js`](tenant_repository.js) | List and filter selected tenant. |
-| [`workspace_report.js`](workspace_report.js) | Parse the current scenario and assemble the primary and independent reports. |
-| [`tenant_audit.js`](tenant_audit.js) | Inspect scoped duplicate records. |
-| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
-| `index.html` / `style.css` | Browser interface and responsive styling. |
-| `report_history.js` | Bounded in-memory report snapshots and field-level diff. |
-| `preview_server.js` | Loopback preview with a static asset allowlist and health endpoint. |
-| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
-| `.github/workflows/tests.yml` | CI commands for the repository. |
-
-## Preview and report history
-
-The preview server binds to loopback and serves a fixed set of application files. `GET /api/health` provides a simple local health response. The application runs in the browser, where the reporter keeps a bounded history of up to ten snapshots in memory and computes added, removed or changed fields (including numeric deltas). The history is discarded on page reload.
-
-## Tests
-
-The scenario and `tenant_audit.js` tests check sample-specific behavior, the merged report and preservation of the input. The report-controller test uses a minimal DOM adapter, while the preview-server test makes real loopback HTTP requests. Report-history tests verify snapshots and field differences.
-
-A regression check from [`test_tenant_audit.js`](test_tenant_audit.js) pins the following sample expectations (excerpt):
+[`test_tenant_audit.js`](test_tenant_audit.js) checks the sample invariants, including:
 
 ```javascript
 assert.equal(result.count,3);
@@ -126,7 +99,7 @@ assert.equal(result.duplicates[0].count,2);
 assert.ok(!JSON.stringify(result).includes("Confidential"));
 ```
 
-Run the same standalone test scripts configured in GitHub Actions:
+Commands in [GitHub Actions](.github/workflows/tests.yml):
 
 ```sh
 node test_tenant_repository.js
@@ -137,6 +110,10 @@ node test_preview_server.js
 node test_report_history.js
 ```
 
-## Scope and trade-offs
+## Change a validation case
 
-Browser-side scoping is not a security boundary. The demo does not implement authentication, authorization or a backend tenant isolation guarantee.
+Create records with distinct names under two workspace labels, switch between them and inspect the selected report.
+
+## Report snapshots
+
+Generate another report after editing a scenario. [`report_history.js`](report_history.js) compares changed, added and removed fields, including numeric deltas. Ten in-memory snapshots maximum; reload clears them. [`preview_server.js`](preview_server.js) serves [`index.html`](index.html), [`style.css`](style.css) and `GET /api/health`.
