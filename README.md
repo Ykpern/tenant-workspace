@@ -8,20 +8,25 @@ A workspace should not show records that belong to a different selected workspac
 
 The repository groups local records by tenant name. The report searches only within the selected tenant. The scoped audit builds normalized counts and duplicate groups from that tenant's list and returns matching records without including other tenants' values.
 
+### Selected workspace scope and duplicate audit
+
+The audit reads only the chosen browser-side workspace. The diagram explains data selection, not server-enforced security isolation.
+
 ```mermaid
 flowchart TD
-    A["Workspace state and tenant selection"]
-    B["List and filter selected tenant"]
-    C["Inspect scoped duplicate records"]
-    D["Tenant-only report"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["Inspect or export JSON"]
+    A["Workspace map, selected tenant and query"] --> B{"Own property exists for tenant?"}
+    B -->|No| C["Return zero-count empty result"]
+    B -->|Yes| D{"Selected value is array?"}
+    D -->|No| X["Reject malformed workspace"]
+    D -->|Yes| E["Read only selected record list"]
+    E --> F["Normalize labels and count duplicate groups"]
+    E --> G["Filter current list by query"]
+    F --> H["Retain counts above one"]
+    G --> I["Matching records"]
+    H --> J["Scoped audit result"]
+    I --> J
+    C --> J
 ```
-
-The two branches use the same input. `tenant_audit.js` contributes its own findings to the report assembled by `workspace_report.js`, so the results can be inspected side by side.
 
 ## Getting started
 
